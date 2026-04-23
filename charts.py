@@ -93,12 +93,25 @@ def plot_multi_war(series_list, title: str | None = None):
     )
 
     chart_title = title or "세 가지 전쟁 전후 S&P 500 / NASDAQ 100 변동 비교 (발발일=100)"
-    return style_figure(
+    fig = style_figure(
         fig,
         chart_title,
         "전쟁 발발일로부터 경과한 거래일 (D-Day)",
         "정규화 지수 (발발일 종가 = 100)",
     )
+    # 가설 1 차트는 제목이 길고 범례 항목이 많아 상단 겹침이 발생하므로
+    # 범례를 하단으로 내리고 하단 여백을 늘려 가독성을 확보한다.
+    fig.update_layout(
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.22,
+            xanchor="left",
+            x=0,
+        ),
+        margin=dict(b=95),
+    )
+    return fig
 
 
 # ── 10년 적립식: 라인 차트 ───────────────────────────────
