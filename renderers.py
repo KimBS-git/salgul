@@ -83,6 +83,7 @@ def render_multi_war(hypo_data: dict) -> None:
                     w["name"],
                     ticker,
                     w["date"],
+                    window=50,
                     ongoing=w.get("ongoing", False),
                 )
                 series_list.append({
@@ -141,16 +142,19 @@ def render_multi_war(hypo_data: dict) -> None:
                 "D-5 → D-Day": "-",
                 "D-Day → D+5": "-",
                 "D-Day → D+20": "-",
+                "D-Day → D+50": "-",
             })
             continue
 
         b5 = df[df["D-Day"] == -5]["Normalized_Close"]
         a5 = df[df["D-Day"] == 5]["Normalized_Close"]
         a20 = df[df["D-Day"] == 20]["Normalized_Close"]
+        a50 = df[df["D-Day"] == 50]["Normalized_Close"]
 
         b5 = float(b5.iloc[0]) if not b5.empty else None
         a5 = float(a5.iloc[0]) if not a5.empty else None
         a20 = float(a20.iloc[0]) if not a20.empty else None
+        a50 = float(a50.iloc[0]) if not a50.empty else None
 
         summary_rows.append({
             "전쟁": series["war_name"],
@@ -158,6 +162,7 @@ def render_multi_war(hypo_data: dict) -> None:
             "D-5 → D-Day": f"{(100 - b5):.2f}%" if b5 is not None else "-",
             "D-Day → D+5": f"{(a5 - 100):+.2f}%" if a5 is not None else "-",
             "D-Day → D+20": f"{(a20 - 100):+.2f}%" if a20 is not None else "-",
+            "D-Day → D+50": f"{(a50 - 100):+.2f}%" if a50 is not None else "-",
         })
 
     st.dataframe(

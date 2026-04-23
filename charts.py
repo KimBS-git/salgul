@@ -86,8 +86,16 @@ def plot_multi_war(series_list, title: str | None = None):
         bgcolor=PRIMARY_BLUE, borderpad=4,
     )
     # 기준선(100) 수평 점선
+    dday_values = []
+    for series in series_list:
+        df = series.get("df")
+        if df is None or df.empty:
+            continue
+        dday_values.extend(int(v) for v in df["D-Day"])
+    min_dday = min(dday_values) if dday_values else -50
+    max_dday = max(dday_values) if dday_values else 50
     fig.add_shape(
-        type="line", x0=-30, y0=100, x1=30, y1=100,
+        type="line", x0=min_dday, y0=100, x1=max_dday, y1=100,
         xref="x", yref="y",
         line=dict(color=BORDER_LIGHT, width=1, dash="dot"),
     )
