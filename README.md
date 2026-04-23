@@ -9,30 +9,55 @@ Streamlit 기반의 데이터 시각화 프로젝트입니다.
 
 ---
 
+## 배포
+
+- [시각화 보기](https://salgul-ewa2nbxqpfkrhsfsxu6yxf.streamlit.app/)
+
+---
+
 ## 프로젝트 개요
 
-이 앱은 Yahoo Finance 데이터를 불러와 사건 기준일(`D-Day 0`)의 종가를 `100`으로 맞춘 뒤,
-시간 경과에 따른 상대 변화를 시각화합니다.
-
-핵심 포인트:
-
-- 서로 다른 시기/종목을 동일 기준(정규화 100)으로 비교 가능
-- Plotly 인터랙티브 차트(hover 수치 확인)
-- Streamlit 사이드바로 가설을 즉시 전환
+이 프로젝트는 Yahoo Finance 시세를 바탕으로, 특정 사건 발생일을 `D-Day 0`으로 두고
+주가를 정규화(`기준일 종가 = 100`)해 비교합니다.  
+절대 가격보다 **상대 변화율**에 집중해 사건의 파급력을 직관적으로 확인할 수 있습니다.
 
 ---
 
-## 기술 스택
+## 핵심 기능
 
-- Python 3.10+
-- Streamlit
-- yfinance
-- pandas
-- plotly
+- **D-Day 정규화 비교**
+  - 사건 발생일을 동일 기준점으로 맞춰 시기/종목이 다른 데이터도 한 화면에서 공정하게 비교합니다.
+- **가설 기반 분석**
+  - 전쟁, 장기투자, 팬데믹 등 주제를 가설 단위로 구성해 분석 관점을 빠르게 전환할 수 있습니다.
+- **인터랙티브 시각화**
+  - Plotly hover로 날짜·D-Day·정규화 지수 등 상세 값을 즉시 확인할 수 있습니다.
+- **요약 + 원시 데이터 동시 제공**
+  - 차트로 흐름을 먼저 보고, expander에서 원시 데이터 테이블로 세부 검증이 가능합니다.
+- **모듈 분리 구조**
+  - 데이터 수집, 차트, 렌더러, UI/설정이 분리되어 유지보수와 기능 확장이 쉽습니다.
 
 ---
 
-## 폴더/파일 구조
+## 분석 가설
+
+### 가설 1. 전쟁이 일어나면 주가가 하락할까?
+
+- 이라크전, 러시아-우크라이나 전쟁, 이란 사태를 기준일 중심으로 비교
+- S&P 500 정규화 지수로 전후 변동 폭 확인
+
+### 가설 2. 한 종목을 10년간 꾸준히 모았을 경우 부자가 될 수 있을까?
+
+- 2016년 2월 400만원 투자 기준
+- 금, 비트코인, 엔비디아, 한미반도체의 연도별 평가금액/누적수익률 비교
+
+### 가설 3. 코로나가 발생했을 때 어떤 종목이 떡상했고 어떤 종목이 떡락했을까?
+
+- 팬데믹 선언일(2020-03-11) 기준 수혜/피해 종목 그룹 비교
+- 주요 체크포인트: `D+30`, `D+90`, `D+120`, `D+150`
+
+---
+
+## 화면 구성
 
 ```text
 python_project/
@@ -48,55 +73,10 @@ python_project/
 
 ---
 
-## 로컬 실행 방법
+## 데이터/해석 유의사항
 
-### 1) 저장소(프로젝트) 위치로 이동
-
-```bash
-cd /Users/kimbeomsoo/Desktop/KOSTA/python_project
-```
-
-### 2) 가상환경 생성 및 활성화 (권장)
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-### 3) 의존성 설치
-
-```bash
-pip install -r requirements.txt
-```
-
-### 4) 앱 실행
-
-```bash
-streamlit run app.py
-```
-
-실행 후 브라우저에서 자동으로 앱이 열립니다.
-
----
-
-## 배포 방법
-
-## 1) Streamlit Community Cloud (추천)
-
-이 프로젝트는 Python 실행이 필요한 Streamlit 앱이라, 정적 호스팅보다 Streamlit Cloud가 가장 간단합니다.
-
-1. GitHub 저장소에 코드 푸시
-2. [Streamlit Community Cloud](https://share.streamlit.io) 로그인
-3. 배포할 저장소/브랜치 선택
-4. Main file path를 `app.py`로 지정
-5. Deploy
-
-배포 완료 후 공유 가능한 URL이 생성됩니다.
-
-## 2) GitHub Pages 가능 여부
-
-`GitHub Pages`는 정적 파일(HTML/CSS/JS) 중심 호스팅입니다.  
-현재 프로젝트는 Streamlit/Python 런타임이 필요하므로 **직접 배포 대상에 적합하지 않습니다**.
+- 데이터 출처는 Yahoo Finance이며, 종목별 거래일/휴장일 차이로 특정 D-Day 값이 비어 있을 수 있습니다.
+- 본 프로젝트는 투자 조언이 아닌 학습/분석 목적의 시각화 도구입니다.
 
 ---
 
@@ -114,17 +94,3 @@ streamlit run app.py
 3. `app.py`의 `RENDERERS` 매핑에 등록
 
 ---
-
-## 문제 해결 (Troubleshooting)
-
-- `ModuleNotFoundError`: `pip install -r requirements.txt` 재실행
-- Yahoo Finance 데이터가 비어 있음: 티커 심볼/조회 기간 확인
-- 차트가 안 보임: `streamlit run app.py` 재실행 후 콘솔 에러 확인
-
----
-
-## 라이선스
-
-학습 및 개인 프로젝트 용도로 작성된 예제입니다.  
-필요 시 팀 정책에 맞게 라이선스 항목을 추가하세요.
-

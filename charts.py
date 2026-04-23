@@ -23,25 +23,43 @@ from ui import fmt_man, style_figure
 
 
 # ── 전쟁 3건 비교 ────────────────────────────────────────
-def plot_multi_war(wars_data_list, war_names):
+def plot_multi_war(series_list, title: str | None = None):
     """
-    여러 전쟁의 D-Day 기준 정규화 지수를 한 차트에 겹쳐 그린다.
+    전쟁별 + 벤치마크 지수별(D-Day 기준) 정규화 지수를 한 차트에 겹쳐 그린다.
+    series_list 원소 예시:
+        {
+            "df": DataFrame,
+            "label": "이라크전쟁 - S&P 500",
+            "war_idx": 0,
+            "benchmark_idx": 0,
+        }
     """
     fig = go.Figure()
-    # 전쟁별 색상/선 스타일 (최대 3건 기준)
-    colors = [SERIES_COLORS[0], SERIES_COLORS[1], SERIES_COLORS[3]]
-    dash_styles = ["solid", "dot", "dash"]
+    # 색상은 전쟁 기준, 선 스타일은 지수 기준으로 분리해서 가독성을 높인다.
+    war_colors = [SERIES_COLORS[0], SERIES_COLORS[1], SERIES_COLORS[3]]
+    benchmark_dashes = ["solid", "dot", "dash", "dashdot"]
+    unique_benchmarks = {
+        series["benchmark_name"]
+        for series in series_list
+        if "benchmark_name" in series
+    }
 
-    for idx, (df, war_name) in enumerate(zip(wars_data_list, war_names)):
+    for series in series_list:
+        df = series["df"]
         if df is None or df.empty:
             continue
-        color = colors[idx % len(colors)]
-        dash = dash_styles[idx % len(dash_styles)]
+        label = series["label"]
+        color = war_colors[series["war_idx"] % len(war_colors)]
+        # 한 차트 안에 벤치마크가 1개면 선 스타일은 통일(가독성 개선)
+        if len(unique_benchmarks) <= 1:
+            dash = "solid"
+        else:
+            dash = benchmark_dashes[series["benchmark_idx"] % len(benchmark_dashes)]
 
         # 마우스 호버 시 상세 정보 문자열
         hover_text = df.apply(
             lambda row: (
-                f"전쟁: {war_name}<br>"
+                f"구분: {label}<br>"
                 f"날짜: {row['Date'].strftime('%Y-%m-%d')}<br>"
                 f"D-Day: {int(row['D-Day'])}<br>"
                 f"정규화 지수: {row['Normalized_Close']:.2f}"
@@ -50,7 +68,7 @@ def plot_multi_war(wars_data_list, war_names):
         )
         fig.add_trace(go.Scatter(
             x=df["D-Day"], y=df["Normalized_Close"],
-            mode="lines", name=war_name,
+            mode="lines", name=label,
             line=dict(width=3, color=color, dash=dash),
             hoverinfo="text", text=hover_text,
         ))
@@ -74,11 +92,12 @@ def plot_multi_war(wars_data_list, war_names):
         line=dict(color=BORDER_LIGHT, width=1, dash="dot"),
     )
 
+    chart_title = title or "세 가지 전쟁 전후 S&P 500 / NASDAQ 100 변동 비교 (발발일=100)"
     return style_figure(
         fig,
-        "세 가지 전쟁 전후 S&P 500 변동 비교 (발발일=100)",
+        chart_title,
         "전쟁 발발일로부터 경과한 거래일 (D-Day)",
-        "정규화된 S&P 500 지수 (발발일 종가 = 100)",
+        "정규화 지수 (발발일 종가 = 100)",
     )
 
 

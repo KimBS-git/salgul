@@ -53,6 +53,8 @@ def render_multi_war(hypo_data: dict) -> None:
     _render_description_card(hypo_data["description"])
 
     wars = hypo_data["wars"]
+    # 기본값은 S&P 500만 유지(하위 호환), 설정 시 여러 지수 비교 가능
+    benchmarks = hypo_data.get("benchmarks", {"^GSPC": "S&P 500"})
 
     # 어떤 전쟁을 비교하는지 표 형태로 요약
     war_df = pd.DataFrame([
@@ -60,6 +62,9 @@ def render_multi_war(hypo_data: dict) -> None:
         for w in wars
     ])
     st.table(war_df.set_index("전쟁"))
+    st.caption(
+        "비교 지수: " + ", ".join(benchmarks.values())
+    )
 
     # 진행 중인 전쟁이 있다면 안내 메시지
     ongoing_wars = [w["name"] for w in wars if w.get("ongoing")]
@@ -69,34 +74,76 @@ def render_multi_war(hypo_data: dict) -> None:
             f"데이터는 오늘({datetime.today().strftime('%Y-%m-%d')})까지만 표시됩니다."
         )
 
-    # 전쟁별로 각각 데이터 조회
+    # 전쟁 x 지수 조합으로 데이터 조회
     with st.spinner("야후 파이낸스에서 데이터를 불러오고 있습니다..."):
-        wars_data, war_names = [], []
-        for w in wars:
-            df = fetch_war_data(
-                w["name"], w["ticker"], w["date"],
-                ongoing=w.get("ongoing", False),
-            )
-            wars_data.append(df)
-            war_names.append(w["name"])
+        series_list = []
+        for war_idx, w in enumerate(wars):
+            for benchmark_idx, (ticker, benchmark_name) in enumerate(benchmarks.items()):
+                df = fetch_war_data(
+                    w["name"],
+                    ticker,
+                    w["date"],
+                    ongoing=w.get("ongoing", False),
+                )
+                series_list.append({
+                    "df": df,
+                    "label": f"{w['name']} - {benchmark_name}",
+                    "war_name": w["name"],
+                    "benchmark_name": benchmark_name,
+                    "war_idx": war_idx,
+                    "benchmark_idx": benchmark_idx,
+                })
 
     # 모든 조회가 실패했으면 종료
-    if not any(d is not None for d in wars_data):
+    if not any(s["df"] is not None for s in series_list):
         st.warning("데이터를 불러오지 못했습니다.")
         return
 
-    # 비교 차트
-    st.plotly_chart(plot_multi_war(wars_data, war_names), use_container_width=True)
+    # 비교 차트: 지수별로 분리해 가독성 개선
+    st.markdown("### 전쟁별 지수 비교 차트")
+    benchmark_order = list(benchmarks.values())
+    grouped_series = {
+        benchmark_name: [s for s in series_list if s["benchmark_name"] == benchmark_name]
+        for benchmark_name in benchmark_order
+    }
 
-    # 각 전쟁별 주요 등락률 요약
-    st.markdown("### 전쟁 발발 전후 S&P 500 등락률 요약")
-    cols = st.columns(len(wars))
-    for col, df, w in zip(cols, wars_data, wars):
+    # 벤치마크가 2개 이상이면 2열로 배치, 아니면 단일 컬럼 사용
+    if len(grouped_series) >= 2:
+        columns = st.columns(2)
+        for idx, benchmark_name in enumerate(benchmark_order):
+            with columns[idx % 2]:
+                st.plotly_chart(
+                    plot_multi_war(
+                        grouped_series[benchmark_name],
+                        title=f"세 가지 전쟁 전후 {benchmark_name} 변동 비교 (발발일=100)",
+                    ),
+                    use_container_width=True,
+                )
+    else:
+        for benchmark_name in benchmark_order:
+            st.plotly_chart(
+                plot_multi_war(
+                    grouped_series[benchmark_name],
+                    title=f"세 가지 전쟁 전후 {benchmark_name} 변동 비교 (발발일=100)",
+                ),
+                use_container_width=True,
+            )
+
+    # 각 전쟁/지수 조합별 주요 등락률 요약
+    st.markdown("### 전쟁 발발 전후 지수 등락률 요약")
+    summary_rows = []
+    for series in series_list:
+        df = series["df"]
         if df is None or df.empty:
-            col.warning(f"{w['name']} 데이터 없음")
+            summary_rows.append({
+                "전쟁": series["war_name"],
+                "지수": series["benchmark_name"],
+                "D-5 → D-Day": "-",
+                "D-Day → D+5": "-",
+                "D-Day → D+20": "-",
+            })
             continue
 
-        # D-5, D+5, D+20 시점의 정규화 지수를 꺼낸다
         b5 = df[df["D-Day"] == -5]["Normalized_Close"]
         a5 = df[df["D-Day"] == 5]["Normalized_Close"]
         a20 = df[df["D-Day"] == 20]["Normalized_Close"]
@@ -105,17 +152,26 @@ def render_multi_war(hypo_data: dict) -> None:
         a5 = float(a5.iloc[0]) if not a5.empty else None
         a20 = float(a20.iloc[0]) if not a20.empty else None
 
-        col.markdown(f"**{w['name']}**")
-        col.markdown(f"- D-5 → D-Day: `{(100 - b5):.2f}%` 변동" if b5 else "- D-5 데이터 없음")
-        col.markdown(f"- D-Day → D+5: `{(a5 - 100):+.2f}%`" if a5 else "- D+5 데이터 없음")
-        col.markdown(f"- D-Day → D+20: `{(a20 - 100):+.2f}%`" if a20 else "- D+20 데이터 없음")
+        summary_rows.append({
+            "전쟁": series["war_name"],
+            "지수": series["benchmark_name"],
+            "D-5 → D-Day": f"{(100 - b5):.2f}%" if b5 is not None else "-",
+            "D-Day → D+5": f"{(a5 - 100):+.2f}%" if a5 is not None else "-",
+            "D-Day → D+20": f"{(a20 - 100):+.2f}%" if a20 is not None else "-",
+        })
+
+    st.dataframe(
+        pd.DataFrame(summary_rows).set_index(["전쟁", "지수"]),
+        use_container_width=True,
+    )
 
     # 원시 데이터 확인용 expander
     with st.expander("원시 정규화 데이터 보기"):
-        for df, w in zip(wars_data, wars):
+        for series in series_list:
+            df = series["df"]
             if df is None:
                 continue
-            st.markdown(f"**{w['name']}**")
+            st.markdown(f"**{series['war_name']} - {series['benchmark_name']}**")
             display_df = df[["Date", "D-Day", "Close", "Normalized_Close"]].copy()
             display_df["Date"] = display_df["Date"].dt.date
             st.dataframe(display_df.set_index("D-Day"))
