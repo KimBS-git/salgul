@@ -25,7 +25,7 @@ from charts import (
     plot_ten_year_bar,
     plot_ten_year_line,
 )
-from config import NEGATIVE, POSITIVE
+from config import DISPLAY_USD_KRW, NEGATIVE, POSITIVE
 from data import (
     fetch_and_process_data,
     fetch_covid_data,
@@ -36,6 +36,22 @@ from ui import fmt_man
 
 
 # ── 공통 유틸 ────────────────────────────────────────────
+def _raw_table_krw_pct(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    원시 데이터 표용: 종가는 표시용 환율로 원화 정수(소수 버림),
+    기준일(D-Day 0) 종가 대비 등락률은 정수 % (소수 버림).
+    """
+    base_rows = df[df["D-Day"] == 0]
+    if base_rows.empty:
+        return pd.DataFrame()
+    base_usd = float(base_rows["Close"].iloc[0])
+    out = df[["Date", "D-Day", "Close"]].copy()
+    out["Date"] = out["Date"].dt.date
+    out["종가(원)"] = (out["Close"] * DISPLAY_USD_KRW).apply(int)
+    out["기준일대비(%)"] = ((out["Close"] / base_usd - 1.0) * 100.0).apply(int)
+    return out[["Date", "D-Day", "종가(원)", "기준일대비(%)"]]
+
+
 def _render_description_card(description: str) -> None:
     """상단에 '가설 내용' 설명 카드를 공통으로 그려준다."""
     st.markdown(
@@ -172,13 +188,19 @@ def render_multi_war(hypo_data: dict) -> None:
 
     # 원시 데이터 확인용 expander
     with st.expander("원시 정규화 데이터 보기"):
+        st.caption(
+            f"종가는 표시용 환율 USD 1 = {DISPLAY_USD_KRW:,}원으로 환산한 정수(원)이며, "
+            "기준일대비(%)는 D-Day 0일 종가 대비 변동률의 정수 부분입니다."
+        )
         for series in series_list:
             df = series["df"]
             if df is None:
                 continue
             st.markdown(f"**{series['war_name']} - {series['benchmark_name']}**")
-            display_df = df[["Date", "D-Day", "Close", "Normalized_Close"]].copy()
-            display_df["Date"] = display_df["Date"].dt.date
+            display_df = _raw_table_krw_pct(df)
+            if display_df.empty:
+                st.caption("D-Day 0 행이 없어 표를 만들 수 없습니다.")
+                continue
             st.dataframe(display_df.set_index("D-Day"))
 
 
@@ -290,12 +312,18 @@ def render_covid(hypo_data: dict) -> None:
 
     # 원시 데이터 보기
     with st.expander("원시 데이터 보기"):
+        st.caption(
+            f"종가는 표시용 환율 USD 1 = {DISPLAY_USD_KRW:,}원으로 환산한 정수(원)이며, "
+            "기준일대비(%)는 D-Day 0일 종가 대비 변동률의 정수 부분입니다."
+        )
         for label, data in [("📈 상승 종목", up_data), ("📉 하락 종목", down_data)]:
             st.markdown(f"**{label}**")
             for name, df in data.items():
                 st.markdown(f"_{name}_")
-                show = df[["Date", "D-Day", "Close", "Normalized_Close"]].copy()
-                show["Date"] = show["Date"].dt.date
+                show = _raw_table_krw_pct(df)
+                if show.empty:
+                    st.caption("D-Day 0 행이 없어 표를 만들 수 없습니다.")
+                    continue
                 st.dataframe(show.set_index("D-Day"))
 
 

@@ -16,6 +16,10 @@ PAGE_CONFIG = {
     "initial_sidebar_state": "expanded",
 }
 
+# 가설 1·3 원시 테이블에서 USD 종가를 원화로 보여줄 때 쓰는 표시용 환율(고정값).
+# 실시간 환율이 아니므로 필요하면 이 값만 조정하면 된다.
+DISPLAY_USD_KRW = 1400
+
 # ── 기본 컬러 팔레트 (토스 느낌의 밝은 테마) ─────────────
 WHITE           = "#FFFFFF"   # 배경
 TEXT_PRIMARY    = "#191F28"   # 본문/제목 글자색
